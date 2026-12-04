@@ -78,6 +78,9 @@ class AnalystTest(unittest.TestCase):
                 self.assertEqual(analyst.check(a["answer"], self.facts), [])
         self.assertEqual(qa["answers"][-1]["outcome"], "refused")
         self.assertEqual(qa["routing"]["guard"], analyst.GUARD)
+        self.assertEqual([p["part"] for p in qa["prompts"]], ["Writer", "Reviewer", "Analyst"])
+        self.assertEqual(qa["prompts"][0]["text"], brief.SYSTEM_PROMPT)        # the page shows the real prompt
+        self.assertFalse(qa["model_on"])
 
 
 class EvaluateTest(unittest.TestCase):

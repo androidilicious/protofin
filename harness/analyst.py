@@ -139,11 +139,24 @@ def answer(question, record, llm=None):
     return out
 
 
+def prompts():
+    """The exact instructions each language-model part receives, for the page to show."""
+    return [
+        {"part": "Writer", "when": "Once per run, to draft the brief.", "receives": "The fact list as JSON.",
+         "text": brief.SYSTEM_PROMPT},
+        {"part": "Reviewer", "when": "Once per run, after the brief is settled.",
+         "receives": "The fact list as JSON, then the brief.", "text": brief.CHALLENGE_PROMPT},
+        {"part": "Analyst", "when": "Once per question.", "receives": "The fact list as JSON, then the question.",
+         "text": SYSTEM_PROMPT},
+    ]
+
+
 def qa_file(record, llm=None):
     """Standard questions answered for this record, plus the routing table the page uses for
     typed questions, so the page and this module can never disagree."""
     return {"record": record.get("id"), "as_of": record.get("as_of"),
             "answers": [answer(q, record, llm) for q in STANDARD_QUESTIONS] if record["brief"]["facts"] else [],
+            "prompts": prompts(), "model_on": llm is not None,
             "routing": {"guard": GUARD, "refusal": REFUSAL, "nothing": NOTHING + COVERS, "topics": TOPICS,
                         "signals": _signal_ids(record) if record["brief"]["facts"] else []}}
 

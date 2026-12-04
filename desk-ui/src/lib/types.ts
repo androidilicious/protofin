@@ -157,6 +157,7 @@ export interface IndexRow {
 export interface QaAnswer { question: string; answer: string; outcome: "answered" | "refused" | "not covered"; author: string; cites: string[] }
 export interface Qa {
   record: string; as_of: string; answers: QaAnswer[];
+  prompts?: { part: string; when: string; receives: string; text: string }[]; model_on?: boolean;
   routing: { guard: string; refusal: string; nothing: string; signals: string[]; topics: { name: string; keywords: string[]; facts: string[] }[] };
 }
 

@@ -1,16 +1,8 @@
 import { PageHead } from "@/components/Stat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { DeskRecord, ReplayOut } from "@/lib/types";
-
-const STEPS = [
-  ["Collect", "Each weekday after the US close, the job pulls Treasury yields, bond and stock volatility, inflation and the Fed target from their sources. Licensed data is used on the spot and never saved."],
-  ["Measure", "Every signal is turned into one number: how far today's reading sits from its own usual level, using only data that was public on that date."],
-  ["Replay", "The model is rerun over every past date as if it were live. A signal stays only if it beat a plain average guess and still holds after correcting for how many signals were tried."],
-  ["Forecast", "The admitted signals are combined into the expected size of the next move. Each signal's share of the forecast is shown so the sum can be checked by hand."],
-  ["Flag", "The forecast is compared with every earlier forecast. Above the review line it is flagged for review, above the escalate line for escalation. Both lines belong to the desk."],
-  ["Explain", "A short brief states the size, the reasons, the counterpoint and the confidence. A checker rejects it if any number is not in the record or if it names a direction or a trade."],
-  ["Record", "The inputs, the forecast, the brief and the code version are sealed in a record that carries the hash of the one before it, so a later edit would show."],
-] as const;
+import { Flow } from "@/components/Flow";
+import type { DeskRecord, Evaluation, Horizon, Qa, ReplayOut } from "@/lib/types";
+import { useState } from "react";
 
 const TERMS = [
   ["Basis point (bp)", "One hundredth of a percentage point. A yield going from 4.00% to 4.25% is a 25 bp move."],
@@ -24,7 +16,39 @@ const TERMS = [
   ["Hash chain", "Each record stores a fingerprint of its content and of the record before. Change any old record and every fingerprint after it stops matching."],
 ] as const;
 
-export function Method({ record, replay }: { record: DeskRecord; replay: ReplayOut }) {
+function Prompts({ qa }: { qa: Qa }) {
+  const prompts = qa.prompts ?? [];
+  const [open, setOpen] = useState(0);
+  if (prompts.length === 0) return null;
+  const p = prompts[open];
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>The prompts, word for word</CardTitle>
+        <p className="measure text-sm text-soft">
+          These are the exact instructions each language-model part receives, read from the pipeline&rsquo;s own code on every run.
+          {qa.model_on ? " The model is switched on." : " The model is switched off today, so fixed rules wrote the brief and the answers. The prompts are what it will be given when it is on."}
+        </p>
+      </CardHeader>
+      <CardContent>
+        <div role="tablist" aria-label="Prompts" className="flex flex-wrap gap-2">
+          {prompts.map((x, i) => (
+            <button key={x.part} role="tab" type="button" aria-selected={i === open} onClick={() => setOpen(i)}
+              className={`h-8 rounded-md border px-3 text-[0.8125rem] font-medium ${i === open ? "border-ink bg-ink text-paper" : "border-line bg-surface text-soft hover:text-ink"}`}>{x.part}</button>
+          ))}
+        </div>
+        <dl className="mt-4 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+          <div><dt className="text-soft">When it runs</dt><dd>{p.when}</dd></div>
+          <div><dt className="text-soft">What it is given besides this prompt</dt><dd>{p.receives}</dd></div>
+        </dl>
+        <pre className="mt-4 max-h-[26rem] overflow-auto whitespace-pre-wrap rounded-md bg-sunken px-4 py-3 text-[0.8125rem] leading-relaxed">{p.text}</pre>
+        <p className="measure mt-3 text-sm text-soft">Whatever the model writes back goes through the checker before anyone sees it. The fact list it is given is on the &ldquo;Ask the record&rdquo; page.</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function Method({ record, replay, qa, evaluation, horizon }: { record: DeskRecord; replay: ReplayOut; qa: Qa | null; evaluation: Evaluation | null; horizon: Horizon }) {
   return (
     <div className="pb-16">
       <PageHead
@@ -33,17 +57,8 @@ export function Method({ record, replay }: { record: DeskRecord; replay: ReplayO
       />
       <div className="mt-8 grid gap-6 xl:grid-cols-12">
         <Card className="xl:col-span-7">
-          <CardHeader><CardTitle>From data to record</CardTitle></CardHeader>
-          <CardContent>
-            <ol className="space-y-4">
-              {STEPS.map(([name, text], i) => (
-                <li key={name} className="grid grid-cols-[2rem_1fr] gap-x-3">
-                  <span className="font-display text-xl font-semibold text-faint num">{i + 1}</span>
-                  <div><div className="font-semibold">{name}</div><p className="text-[0.9375rem] text-soft">{text}</p></div>
-                </li>
-              ))}
-            </ol>
-          </CardContent>
+          <CardHeader><CardTitle>From data to record, step by step</CardTitle></CardHeader>
+          <CardContent><Flow record={record} replay={replay} evaluation={evaluation} horizon={horizon} /></CardContent>
         </Card>
         <div className="space-y-6 xl:col-span-5">
           <Card>
@@ -72,6 +87,7 @@ export function Method({ record, replay }: { record: DeskRecord; replay: ReplayO
           </Card>
         </div>
       </div>
+      {qa && <Prompts qa={qa} />}
       <Card className="mt-6">
         <CardHeader><CardTitle>Terms used on this site</CardTitle></CardHeader>
         <CardContent>

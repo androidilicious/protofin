@@ -139,7 +139,7 @@ export default function App() {
                 {view === "track" && <TrackRecord replay={data.replay} market={data.market} horizon={horizon} />}
                 {view === "settings" && <Settings replay={data.replay} horizon={horizon} />}
                 {view === "records" && <Records index={data.index} />}
-                {view === "method" && <Method record={data.record} replay={data.replay} />}
+                {view === "method" && <Method record={data.record} replay={data.replay} qa={data.qa} evaluation={data.evaluation} horizon={horizon} />}
               </>
             )}
           </main>
