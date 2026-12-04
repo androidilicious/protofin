@@ -9,7 +9,7 @@ function niceStep(span: number) {
 }
 
 /** A ruler in basis points: where today's forecast sits among every past forecast and the alert lines. */
-export function MoveRuler({ forecast, past }: { forecast: Forecast; past: number[] }) {
+export function MoveRuler({ forecast, past, markerLabel = "Today" }: { forecast: Forecast; past: number[]; markerLabel?: string }) {
   const review = forecast.review_cut_bp;
   const escalate = forecast.escalate_cut_bp;
   const values = [...past, forecast.forecast_bp, forecast.baseline_bp];
@@ -25,7 +25,7 @@ export function MoveRuler({ forecast, past }: { forecast: Forecast; past: number
   const markerLeft = (forecast.forecast_bp - lo) / (hi - lo);
 
   return (
-    <figure className="mt-7" aria-label={`Today's forecast is ${bp(forecast.forecast_bp)}. The average move is ${bp(forecast.baseline_bp)}.`}>
+    <figure className="mt-7" aria-label={`${markerLabel}: ${bp(forecast.forecast_bp)}. The average move is ${bp(forecast.baseline_bp)}.`}>
       <div className="relative h-[104px] select-none">
         {/* today's marker */}
         <div className="ruler-marker absolute top-0 z-10 flex -translate-x-1/2 flex-col items-center" style={{ left: x(forecast.forecast_bp) }}>
@@ -33,7 +33,7 @@ export function MoveRuler({ forecast, past }: { forecast: Forecast; past: number
             className={cn("whitespace-nowrap rounded-sm px-2 py-0.5 text-sm font-semibold text-paper num", markerLeft > 0.85 && "-translate-x-1/3", markerLeft < 0.15 && "translate-x-1/3")}
             style={{ background: color }}
           >
-            Today {bp(forecast.forecast_bp)}
+            {markerLabel} {bp(forecast.forecast_bp)}
           </span>
           <span className="h-[46px] w-0.5" style={{ background: color }} />
         </div>

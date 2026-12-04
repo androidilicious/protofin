@@ -6,6 +6,7 @@ export interface Contribution {
   label: string;
   plain: string;
   unusual: number;
+  percentile?: number;
   weight_bp_per_unit: number;
   contribution_bp: number;
   value: number | null;
@@ -34,7 +35,30 @@ export interface Forecast {
   escalate_cut_bp: number | null;
   past_forecasts?: number;
   note?: string;
+  range?: null | { periods: number; p25_bp: number; p50_bp: number; p75_bp: number; p90_bp: number };
+  after_same_flag?: null | FlagOutcome;
 }
+
+export interface FlagOutcome {
+  flag: Flag; periods: number; large_moves: number; large_share_pct: number | null;
+  median_bp: number | null; p75_bp: number | null; p90_bp: number | null;
+}
+
+export interface HorizonChange {
+  forecast_before_bp: number; forecast_change_bp: number;
+  flag_before: Flag; flag_now: Flag; flag_changed: boolean;
+  by_signal: { id: string; label: string; contribution_change_bp: number | null; unusual_change: number | null }[];
+}
+
+export interface MonitorSignal {
+  id: string; label: string; plain: string; needs: string[]; restricted: boolean;
+  status: Record<Horizon, Candidate["status"]>;
+  unusual: number | null; percentile: number | null; unusual_month_ago: number | null;
+  value: number | null; last_date: string | null;
+  history: null | { dates: string[]; unusual: number[] };
+}
+export interface Monitor { generated_at: string; as_of: string; note: string; signals: MonitorSignal[] }
+export interface Market { dates: string[]; us10y: number[]; us2y: (number | null)[] }
 
 export interface Fact { id: string; label: string; text: string }
 export interface ChallengeNote { level: "info" | "caution" | "warning" | "reviewer"; text: string; cite: string }
@@ -78,6 +102,7 @@ export interface DeskRecord {
   replay_summary: Record<Horizon, ReplaySummary>;
   inputs: Record<string, InputRow>;
   context: { fed_odds?: FedOdds };
+  changes?: null | { previous_id: string; previous_as_of: string; horizons: Partial<Record<Horizon, HorizonChange>> };
   sources: { plugin: string; title: string; status: string }[];
   model: { version: string; commit: string; kind: string; ridge_penalty: number; settings_owned_by_desk: string[] };
   brief: {
@@ -108,8 +133,10 @@ export interface ReplayHorizon {
     n: number; r2: number | null; p: number | null; r2_rising: number | null; r2_falling: number | null;
     random_sets: { size: number; count: number; median_r2: number | null; share_beaten_pct: number | null };
     cutoffs: CutoffRow[];
+    outcomes_by_flag?: FlagOutcome[];
+    actual_over_forecast?: null | { periods: number; p25: number; p50: number; p75: number; p90: number };
   };
-  series?: { dates: string[]; forecast_bp: number[]; baseline_bp: number[]; actual_bp: (number | null)[] };
+  series?: { dates: string[]; forecast_bp: number[]; baseline_bp: number[]; actual_bp: (number | null)[]; flag?: (Flag | null)[] };
 }
 
 export interface ReplayOut {

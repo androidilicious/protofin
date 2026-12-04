@@ -1,9 +1,12 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
-import type { Horizon, ReplayOut } from "@/lib/types";
+import type { Horizon, Market, ReplayOut } from "@/lib/types";
 import { longDate, pValue, pct } from "@/lib/utils";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+
+const FLAG_BG = { HOLD: "hsl(var(--hold) / 0.35)", REVIEW: "hsl(var(--review))", ESCALATE: "hsl(var(--escalate))" } as const;
+const FLAG_NAME = { HOLD: "Hold", REVIEW: "Review", ESCALATE: "Escalate" } as const;
 
 const STATUS = {
   admit: { tone: "good", word: "Admitted" },
@@ -16,12 +19,17 @@ const score = (v: number | null | undefined) => (
   <span className={`num ${v === null || v === undefined ? "text-faint" : v >= 0 ? "text-good" : "text-escalate"}`}>{pct(v)}</span>
 );
 
-export function TrackRecord({ replay, horizon }: { replay: ReplayOut; horizon: Horizon }) {
+export function TrackRecord({ replay, market, horizon }: { replay: ReplayOut; market: Market | null; horizon: Horizon }) {
   const hz = replay.horizons[horizon];
   if (!hz) return null;
   const m = hz.model;
   const series = hz.series;
   const data = series ? series.dates.map((d, i) => ({ date: d, forecast: series.forecast_bp[i], actual: series.actual_bp[i], average: series.baseline_bp[i] })) : [];
+  const flags = series?.flag ?? [];
+  const firstFlag = flags.findIndex((f) => f);
+  const strip = firstFlag >= 0 && series ? flags.slice(firstFlag).map((f, i) => ({ f, d: series.dates[firstFlag + i] })) : [];
+  const step = market ? Math.max(1, Math.floor(market.dates.length / 700)) : 1;
+  const yields = market ? market.dates.filter((_, i) => i % step === 0 || i === market.dates.length - 1).map((d) => { const i = market.dates.indexOf(d); return { date: d, ten: market.us10y[i], two: market.us2y[i] }; }) : [];
   const order = { admit: 0, watch: 1, reject: 2, unavailable: 3 } as const;
   const rows = [...hz.candidates].sort((a, b) => order[a.status] - order[b.status] || (b.r2 ?? -999) - (a.r2 ?? -999));
 
@@ -79,6 +87,68 @@ export function TrackRecord({ replay, horizon }: { replay: ReplayOut; horizon: H
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {m?.outcomes_by_flag && m.outcomes_by_flag.some((r) => r.periods > 0) && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>What followed each flag</CardTitle>
+            <CardDescription>Every past forecast is given the flag it would have raised on its day, using only earlier forecasts. If the flags mean something, moves after an escalate should be larger than moves after a hold.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {strip.length > 0 && (
+              <div className="mb-5">
+                <div className="flex h-6 overflow-hidden rounded-[2px]" role="img" aria-label="Flag raised at each past decision, oldest on the left">
+                  {strip.map((x, i) => <div key={i} title={`${x.d}: ${x.f ? FLAG_NAME[x.f] : ""}`} style={{ flex: 1, background: x.f ? FLAG_BG[x.f] : "transparent" }} />)}
+                </div>
+                <div className="mt-1 flex justify-between text-xs text-faint num"><span>{strip[0].d.slice(0, 4)}</span><span>{strip[strip.length - 1].d.slice(0, 4)}</span></div>
+              </div>
+            )}
+            <Table>
+              <thead><tr><Th>Flag</Th><Th className="text-right">Times raised</Th><Th className="text-right">Followed by {hz.material_move_bp} bp or more</Th><Th className="text-right">Middle move</Th><Th className="text-right">One in four above</Th><Th className="text-right">One in ten above</Th></tr></thead>
+              <tbody>
+                {m.outcomes_by_flag.map((r) => (
+                  <tr key={r.flag}>
+                    <Td><Badge tone={r.flag === "HOLD" ? "hold" : r.flag === "REVIEW" ? "review" : "escalate"}>{FLAG_NAME[r.flag]}</Badge></Td>
+                    <Td className="text-right num">{r.periods}</Td>
+                    <Td className="text-right num">{r.periods ? `${r.large_moves} (${r.large_share_pct}%)` : "n/a"}</Td>
+                    <Td className="text-right num">{r.median_bp ?? "n/a"} bp</Td>
+                    <Td className="text-right num">{r.p75_bp ?? "n/a"} bp</Td>
+                    <Td className="text-right num">{r.p90_bp ?? "n/a"} bp</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {yields.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>The yields behind it</CardTitle>
+            <CardDescription>The 10-year Treasury yield, which the forecast is about, and the 2-year yield, which sets the rate regime.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[240px] w-full">
+              <ResponsiveContainer>
+                <ComposedChart data={yields} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+                  <CartesianGrid vertical={false} stroke="hsl(var(--line))" />
+                  <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(0, 4)} minTickGap={48} tick={{ fill: "hsl(var(--faint))", fontSize: 12 }} axisLine={{ stroke: "hsl(var(--line))" }} tickLine={false} />
+                  <YAxis tick={{ fill: "hsl(var(--faint))", fontSize: 12 }} axisLine={false} tickLine={false} width={44} unit="%" />
+                  <ChartTooltip
+                    contentStyle={{ background: "hsl(var(--surface))", border: "1px solid hsl(var(--line))", borderRadius: 6, fontSize: 13, color: "hsl(var(--ink))" }}
+                    labelFormatter={(d) => longDate(String(d))}
+                    formatter={(v, name) => [`${Number(v).toFixed(2)}%`, name === "ten" ? "10-year yield" : "2-year yield"]}
+                  />
+                  <Line dataKey="two" stroke="hsl(var(--faint))" dot={false} strokeWidth={1.25} isAnimationActive={false} connectNulls />
+                  <Line dataKey="ten" stroke="hsl(var(--ink))" dot={false} strokeWidth={1.75} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="mt-2 text-[0.8125rem] text-soft">Dark line: 10-year. Light line: 2-year.</p>
           </CardContent>
         </Card>
       )}

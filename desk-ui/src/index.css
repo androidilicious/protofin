@@ -52,3 +52,20 @@
   .ruler-marker { animation: settle 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   @keyframes settle { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* Range inputs: one quiet track, an ink thumb. */
+.desk-range { -webkit-appearance: none; appearance: none; height: 1.25rem; background: transparent; cursor: pointer; }
+.desk-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: hsl(var(--line)); }
+.desk-range::-moz-range-track { height: 4px; border-radius: 2px; background: hsl(var(--line)); }
+.desk-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: hsl(var(--ink)); border: 2px solid hsl(var(--surface)); box-shadow: 0 0 0 1px hsl(var(--ink)); }
+.desk-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: hsl(var(--ink)); border: 2px solid hsl(var(--surface)); box-shadow: 0 0 0 1px hsl(var(--ink)); }
+
+@media print {
+  :root { --paper: 0 0% 100%; --sunken: 210 18% 94%; }
+  body { font-size: 11pt; }
+  .print\:hidden, aside, footer { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+}
+
+/* Grid children may shrink below their content, so wide tables scroll inside their card. */
+.grid > * { min-width: 0; }

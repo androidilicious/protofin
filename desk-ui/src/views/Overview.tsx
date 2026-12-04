@@ -1,19 +1,28 @@
 import { Brief, Challenge } from "@/components/Brief";
 import { MoveRuler } from "@/components/MoveRuler";
+import { Stat } from "@/components/Stat";
 import { Waterfall } from "@/components/Waterfall";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { View } from "@/lib/route";
 import type { DeskRecord, Horizon, ReplayOut } from "@/lib/types";
-import { DATA_BASE, bp, dateTime, longDate, pct } from "@/lib/utils";
+import { DATA_BASE, bp, dateTime, longDate, pct, signed } from "@/lib/utils";
+import { Printer } from "lucide-react";
 
-const FLAG_TONE = { HOLD: "hold", REVIEW: "review", ESCALATE: "escalate" } as const;
+export const FLAG_TONE = { HOLD: "hold", REVIEW: "review", ESCALATE: "escalate" } as const;
+export const FLAG_NAME = { HOLD: "Hold", REVIEW: "Review", ESCALATE: "Escalate" } as const;
 const FLAG_WORD = {
   HOLD: "Hold. Nothing unusual in the expected size of the move.",
   REVIEW: "Review. The expected move is larger than usual.",
   ESCALATE: "Escalate. The expected move is among the largest on record.",
 } as const;
 
-export function Today({ record, replay, horizon }: { record: DeskRecord; replay: ReplayOut; horizon: Horizon }) {
+function daysBetween(a: string, b: string) {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+}
+
+export function Overview({ record, replay, horizon, go }: { record: DeskRecord; replay: ReplayOut; horizon: Horizon; go: (v: View) => void }) {
   const fc = record.forecasts[horizon];
   const isPrimary = horizon === record.primary_horizon;
   if (!fc || fc.status !== "ok") {
@@ -27,21 +36,26 @@ export function Today({ record, replay, horizon }: { record: DeskRecord; replay:
   const past = replay.horizons[horizon]?.series?.forecast_bp ?? [];
   const summary = record.replay_summary[horizon];
   const odds = record.context.fed_odds;
+  const change = record.changes?.horizons?.[horizon];
   const notOk = Object.entries(record.inputs).filter(([, v]) => v.status !== "ok");
   const regimeScore = record.regime.label === "rising" ? summary?.r2_rising : record.regime.label === "falling" ? summary?.r2_falling : null;
+  const daysToFed = odds ? daysBetween(record.as_of, odds.meeting_date) : null;
+  const movers = change ? [...change.by_signal].filter((s) => s.contribution_change_bp !== null && Math.abs(s.contribution_change_bp) >= 0.1).sort((a, b) => Math.abs(b.contribution_change_bp!) - Math.abs(a.contribution_change_bp!)) : [];
 
   return (
     <div className="pb-16">
-      {/* the statement */}
-      <section className="pt-9 sm:pt-12" aria-labelledby="statement">
+      <section className="pt-8 sm:pt-10" aria-labelledby="statement">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-soft">
           <Badge tone={FLAG_TONE[fc.flag]} className="px-2.5 py-1 text-[0.8125rem] font-semibold">
-            {fc.flag === "HOLD" ? "Hold" : fc.flag === "REVIEW" ? "Review" : "Escalate"}{fc.borderline ? ", borderline" : ""}
+            {FLAG_NAME[fc.flag]}{fc.borderline ? ", borderline" : ""}
           </Badge>
           <span>Data through {longDate(record.as_of)}</span>
           <span className="text-faint">10-year yield {record.target.latest_percent.toFixed(2)}%</span>
+          <Button variant="ghost" size="sm" className="ml-auto print:hidden" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" aria-hidden="true" /> Print morning note
+          </Button>
         </div>
-        <h1 id="statement" className="mt-4 max-w-[22ch] font-display text-[2.35rem] font-semibold leading-[1.04] tracking-[-0.02em] sm:text-[3.6rem]">
+        <h1 id="statement" className="mt-4 max-w-[22ch] font-display text-[2.35rem] font-semibold leading-[1.04] tracking-[-0.02em] sm:text-[3.4rem]">
           Expect a move of about <span className="whitespace-nowrap num">{bp(fc.forecast_bp)}</span> over the {fc.label}.
         </h1>
         <p className="measure mt-4 text-lg text-soft">
@@ -56,19 +70,47 @@ export function Today({ record, replay, horizon }: { record: DeskRecord; replay:
             {notOk.length > 0 && <>Not current: {notOk.map(([, v]) => `${v.title} (${v.status})`).join(", ")}.</>}
           </p>
         )}
-        {!isPrimary && (
-          <p className="mt-4 text-sm text-soft">The brief below is written for the {record.forecasts[record.primary_horizon].label} view, the desk&rsquo;s primary horizon.</p>
-        )}
       </section>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+      <div className="mt-9 grid gap-6 sm:grid-cols-3">
+        <Stat
+          title="Typical range"
+          value={fc.range ? <>{fc.range.p25_bp.toFixed(0)} to {fc.range.p75_bp.toFixed(0)} bp</> : "n/a"}
+          note={fc.range ? <>Half of past moves landed in this range when scaled to today&rsquo;s forecast. One in ten was above {bp(fc.range.p90_bp)}.</> : "Not enough history yet."}
+        />
+        <Stat
+          title={`After past ${FLAG_NAME[fc.flag].toLowerCase()} flags`}
+          value={fc.after_same_flag?.large_share_pct != null ? <>{fc.after_same_flag.large_share_pct.toFixed(0)}%</> : "n/a"}
+          note={fc.after_same_flag ? <>were followed by a move of {fc.material_move_bp} bp or more ({fc.after_same_flag.large_moves} of {fc.after_same_flag.periods}).</> : "This flag has not been raised before."}
+        />
+        <Stat
+          title="Since the last record"
+          value={change ? (Math.abs(change.forecast_change_bp) < 0.05 ? "Unchanged" : <>{signed(change.forecast_change_bp)} bp</>) : "n/a"}
+          note={change
+            ? <>From {bp(change.forecast_before_bp)} on {record.changes!.previous_as_of}. {change.flag_changed ? `The flag was ${FLAG_NAME[change.flag_before]}.` : "The flag is the same."}{movers.length > 0 && <> Biggest mover: {movers[0].label} ({signed(movers[0].contribution_change_bp!)} bp).</>}</>
+            : "No earlier record to compare with."}
+        />
+      </div>
+
+      {!isPrimary && (
+        <p className="mt-6 text-sm text-soft">The brief is written for the {record.forecasts[record.primary_horizon].label} view, the desk&rsquo;s primary horizon. Switch horizon to read it.</p>
+      )}
+
+      <div className="mt-8 grid gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
           <Card>
             <CardHeader>
               <CardTitle>What moved the forecast</CardTitle>
               <CardDescription>The average move, plus what each signal adds or removes, equals the forecast. You can check the sum by hand.</CardDescription>
             </CardHeader>
-            <CardContent><Waterfall forecast={fc} /></CardContent>
+            <CardContent>
+              <Waterfall forecast={fc} />
+              <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+                <Button size="sm" onClick={() => go("scenarios")}>Try a what-if</Button>
+                <Button size="sm" onClick={() => go("impact")}>See it in dollars</Button>
+                <Button size="sm" onClick={() => go("signals")}>Inspect the signals</Button>
+              </div>
+            </CardContent>
           </Card>
 
           {isPrimary && (
@@ -92,7 +134,7 @@ export function Today({ record, replay, horizon }: { record: DeskRecord; replay:
           )}
         </div>
 
-        <div className="space-y-6 lg:col-span-5">
+        <div className="space-y-6 xl:col-span-5">
           <Card>
             <CardHeader><CardTitle>Can this be trusted today?</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -129,7 +171,11 @@ export function Today({ record, replay, horizon }: { record: DeskRecord; replay:
             <Card>
               <CardHeader>
                 <CardTitle>What is already priced in</CardTitle>
-                <CardDescription>Kalshi market odds for the Fed decision on {longDate(odds.meeting_date)}. Shown for context. It does not feed the forecast.</CardDescription>
+                <CardDescription>
+                  Kalshi market odds for the Fed decision on {longDate(odds.meeting_date)}
+                  {daysToFed !== null && daysToFed >= 0 && <>, {daysToFed === 0 ? "today" : `${daysToFed} day${daysToFed === 1 ? "" : "s"} after the data date`}</>}.
+                  Shown for context. It does not feed the forecast.
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
@@ -180,7 +226,7 @@ export function Today({ record, replay, horizon }: { record: DeskRecord; replay:
                 <dt className="text-soft">Code commit</dt><dd className="num">{record.model.commit}</dd>
                 <dt className="text-soft">Record hash</dt><dd className="break-all num text-[0.8125rem]">{record.chain.hash}</dd>
               </dl>
-              <a className="mt-3 inline-block text-sm font-medium text-accent underline underline-offset-4" href={`${DATA_BASE}records/${record.id}.json`}>Open the full record (JSON)</a>
+              <a className="mt-3 inline-block text-sm font-medium text-accent underline underline-offset-4 print:hidden" href={`${DATA_BASE}records/${record.id}.json`}>Open the full record (JSON)</a>
             </CardContent>
           </Card>
         </div>

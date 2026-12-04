@@ -157,3 +157,26 @@ npm run build    # writes site/desk/
 - **The language-model path** is covered by tests with a stand-in model. It has not been run
   against a live model in this repository.
 - **Short history for the chain.** The record chain starts in December 2026.
+
+## The desk tool (site/desk)
+
+The page at `/desk/` is a single app with eight views. The address keeps the view (for example `#/signals`), so a view can be linked.
+
+| View | What it answers |
+| --- | --- |
+| Overview | How large a move to expect, the flag, the typical range, what changed since the last record, the brief, and where each number came from. Prints as a morning note. |
+| Signals | Where every candidate signal stands today against its own history, whether it is in the model, and what it adds to the forecast. |
+| What-if | What the forecast and flag would be if the signals sat at other readings. Uses the weights in the latest record. Nothing is saved. |
+| Portfolio impact | What the expected move means in dollars for a book of a given market value and duration. Kept in the browser only. |
+| Track record | The replay: forecast against outcome, what followed each flag, which signals earned a place. |
+| Alert settings | What other review and escalate lines, or another large-move size, would have caught. The live settings stay in `config/desk.json`. |
+| Records | The sealed records and a check of the hash chain in the browser. |
+| Method | The steps from data to record, the limits, and a glossary. |
+
+Extra numbers written by the pipeline for these views:
+
+- `forecast.range`: today's forecast scaled by how past actual moves compared with their forecasts (25th, 50th, 75th, 90th percentile).
+- `forecast.after_same_flag` and `model.outcomes_by_flag`: what followed each kind of flag in the replay. Each past flag uses only earlier forecasts.
+- `changes`: the difference from the last record for an earlier data date, by signal.
+- `site/data/desk/monitor.json`: where each candidate stands today. History is included only for data we may republish. MOVE and VIX carry today's derived standing only.
+- `site/data/desk/market.json`: 10-year and 2-year Treasury yields since the start date.

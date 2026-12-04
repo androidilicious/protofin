@@ -120,13 +120,18 @@ def build_facts(record, feature_meta):
 
 # ------------------------------------------------------------------ template brief
 
+def _cap(text):
+    """Upper-case the first letter only, leaving names such as MOVE and REVIEW as written."""
+    return text[:1].upper() + text[1:]
+
+
 def template_brief(record, facts):
     by_id = {f["id"]: f for f in facts}
     hz = record["primary_horizon"]
     fc = record["forecasts"][hz]
-    size = f"SIZE: {by_id['forecast']['text'].capitalize()} [forecast]."
+    size = f"SIZE: {_cap(by_id['forecast']['text'])} [forecast]."
     if "range" in by_id:
-        size += f" {by_id['range']['text'].capitalize()} [range]."
+        size += f" {_cap(by_id['range']['text'])} [range]."
     lines = [f"FLAG: {by_id['flag']['text']}", size + " Direction is not forecast."]
 
     ranked = sorted(fc.get("contributions", []), key=lambda c: -abs(c["contribution_bp"]))
@@ -135,7 +140,7 @@ def template_brief(record, facts):
     if not why:
         why = ["No signal is far from its average, so the forecast is close to the plain average [forecast]."]
     if "change" in by_id:
-        why.append(f"{by_id['change']['text'].capitalize()} [change].")
+        why.append(f"{_cap(by_id['change']['text'])} [change].")
     lines.append("WHY: " + " ".join(why))
 
     counter = []
@@ -156,14 +161,14 @@ def template_brief(record, facts):
 
     conf = []
     if "regime" in by_id:
-        conf.append(f"{by_id['regime']['text'].capitalize()} [regime].")
+        conf.append(f"{_cap(by_id['regime']['text'])} [regime].")
     if "replay" in by_id:
-        conf.append(f"{by_id['replay']['text'].capitalize()} [replay].")
+        conf.append(f"{_cap(by_id['replay']['text'])} [replay].")
     if "after_flag" in by_id:
-        conf.append(f"{by_id['after_flag']['text'].capitalize()} [after_flag].")
+        conf.append(f"{_cap(by_id['after_flag']['text'])} [after_flag].")
     if fc.get("degraded"):
         conf.append("Some signals were missing, so today's forecast uses fewer inputs than usual [data].")
-    conf.append(f"{by_id['data']['text'].capitalize()} [data].")
+    conf.append(f"{_cap(by_id['data']['text'])} [data].")
     lines.append("CONFIDENCE: " + " ".join(conf))
     lines.append(f"TRACE: {by_id['trace']['text']} [trace]")
     return "\n".join(lines)
