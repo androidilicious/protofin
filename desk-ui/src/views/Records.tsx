@@ -40,7 +40,7 @@ export function Records({ index }: { index: IndexRow[] }) {
           </Button>
           <div aria-live="polite" className="text-[0.9375rem]">
             {check.state === "done" && check.problems.length === 0 && (
-              <span className="inline-flex items-center gap-2 text-good"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Chain intact: {index.length} record{index.length === 1 ? "" : "s"} match their hashes.</span>
+              <span className="inline-flex items-center gap-2 text-good"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Chain intact: {index.length === 1 ? "1 record matches its hash." : `${index.length} records match their hashes.`}</span>
             )}
             {check.state === "done" && check.problems.length > 0 && (
               <span className="inline-flex items-center gap-2 text-escalate"><ShieldAlert className="h-4 w-4" aria-hidden="true" /> Chain broken: {check.problems.length} problem{check.problems.length === 1 ? "" : "s"} found.</span>
