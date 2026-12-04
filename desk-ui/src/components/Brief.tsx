@@ -15,7 +15,7 @@ function sections(text: string) {
   return out;
 }
 
-function Cited({ body, facts }: { body: string; facts: Fact[] }) {
+export function Cited({ body, facts }: { body: string; facts: Fact[] }) {
   const byId = new Map(facts.map((f) => [f.id, f]));
   const parts = body.split(/(\[[a-z0-9_]+\])/g);
   return (

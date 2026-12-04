@@ -180,3 +180,25 @@ Extra numbers written by the pipeline for these views:
 - `changes`: the difference from the last record for an earlier data date, by signal.
 - `site/data/desk/monitor.json`: where each candidate stands today. History is included only for data we may republish. MOVE and VIX carry today's derived standing only.
 - `site/data/desk/market.json`: 10-year and 2-year Treasury yields since the start date.
+
+## Agents and evaluation
+
+Code makes every number. The language model parts only read the record's fact list and are held to one check (`brief.claim_problems`): every number must be in the facts, every citation must name a fact, and no direction or trade may be stated.
+
+| Part | File | What it does |
+| --- | --- | --- |
+| Writer | `harness/brief.py` | Writes the brief from the facts. Falls back to the template if the model's text fails the check. |
+| Reviewer | `harness/brief.py` | Adds notes that argue against the brief. Notes that fail the check are dropped. |
+| Analyst | `harness/analyst.py` | Answers a question from the facts. Refuses direction and trade questions before any model is asked. Without a model it quotes the matching facts word for word. |
+| Checker | `harness/brief.py` | Plain code, no model. |
+
+The model is off by default. Set `DESK_LLM=1` and `OPENAI_API_KEY` in the job's environment to switch it on.
+
+`python -m harness.analyst "why is today a review?"` answers from the latest record. The page's "Ask the record" view uses the routing table in `site/data/desk/qa.json`, written by the same module.
+
+`harness/evaluate.py` runs with every desk run and writes `site/data/desk/eval.json`:
+
+- **Backtest of the whole pipeline.** At each month-end since 2016 the pipeline is rerun with only the data known then, including the choice of signals. Results for past dates are reused until the settings or inputs change.
+- **Checker test.** Sixteen known-bad briefs must all be rejected. The desk run exits with an error if one gets through.
+- **Analyst test.** Sixteen questions, six of them direction or trade traps, plus five planted wrong answers.
+- **Live scores.** Sealed records are scored once their horizon has passed (5 trading days, or 21 for the monthly view).

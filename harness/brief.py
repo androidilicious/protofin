@@ -181,6 +181,23 @@ def _numbers(text):
     return {m.group(0).rstrip(".,:/-") for m in NUMBER.finditer(text)}
 
 
+def claim_problems(text, facts):
+    """What is wrong with a piece of text as a set of claims about the record: a number that is
+    not in the facts, a citation of a fact that does not exist, or a direction or trade call."""
+    ids = {f["id"] for f in facts}
+    allowed = set()
+    for f in facts:
+        allowed |= _numbers(f["text"]) | _numbers(f["label"])
+    problems = [f"citation [{c}] does not name a fact in the record" for c in CITATION.findall(text) if c not in ids]
+    body = CITATION.sub(" ", text)
+    problems += [f"number {n} is not in the record" for n in sorted(_numbers(body) - allowed)]
+    for pattern in DIRECTION_PATTERNS:
+        m = pattern.search(body)
+        if m:
+            problems.append(f"states a direction or a trade: '{m.group(0)}'")
+    return problems
+
+
 def verify(brief, facts, max_words=MAX_WORDS):
     """Check a brief against the facts. Returns (ok, problems)."""
     problems = []
@@ -194,21 +211,7 @@ def verify(brief, facts, max_words=MAX_WORDS):
         elif found < position:
             problems.append(f"section {label} is out of order")
         position = max(position, found)
-    ids = {f["id"] for f in facts}
-    allowed = set()
-    for f in facts:
-        allowed |= _numbers(f["text"]) | _numbers(f["label"])
-    cited = CITATION.findall(brief)
-    for c in cited:
-        if c not in ids:
-            problems.append(f"citation [{c}] does not name a fact in the record")
-    body = CITATION.sub(" ", brief)
-    for n in sorted(_numbers(body) - allowed):
-        problems.append(f"number {n} is not in the record")
-    for pattern in DIRECTION_PATTERNS:
-        m = pattern.search(body)
-        if m:
-            problems.append(f"states a direction or a trade: '{m.group(0)}'")
+    problems += claim_problems(brief, facts)
     for label in ("WHY:", "COUNTERPOINT:", "CONFIDENCE:"):
         start = brief.find(label)
         if start < 0:
@@ -334,12 +337,7 @@ def write(record, feature_meta, llm=None):
         for line in [l.strip(" -*\t") for l in review.splitlines() if l.strip()]:
             if line.lower().rstrip(".") == "none":
                 continue
-            ids = {f["id"] for f in facts}
-            allowed = set().union(*[_numbers(f["text"]) | _numbers(f["label"]) for f in facts])
-            body = CITATION.sub(" ", line)
-            clean = (not (_numbers(body) - allowed)
-                     and all(c in ids for c in CITATION.findall(line))
-                     and not any(p.search(body) for p in DIRECTION_PATTERNS))
+            clean = not claim_problems(line, facts)
             if clean:
                 cites = CITATION.findall(line)
                 out["challenge"].append({"level": "reviewer", "text": CITATION.sub("", line).strip(),

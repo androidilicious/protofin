@@ -153,3 +153,29 @@ export interface IndexRow {
   forecast_bp: number | null; baseline_bp: number | null; horizon: Horizon; degraded: boolean | null;
   sequence: number; hash: string;
 }
+
+export interface QaAnswer { question: string; answer: string; outcome: "answered" | "refused" | "not covered"; author: string; cites: string[] }
+export interface Qa {
+  record: string; as_of: string; answers: QaAnswer[];
+  routing: { guard: string; refusal: string; nothing: string; signals: string[]; topics: { name: string; keywords: string[]; facts: string[] }[] };
+}
+
+export interface EvalHorizon {
+  periods: number; first: string; last: string; material_bp: number;
+  r2: number | null; r2_rising: number | null; r2_falling: number | null;
+  mean_abs_error_bp: number; mean_abs_error_plain_bp: number;
+  by_flag: { flag: Flag; periods: number; large_moves: number; large_share_pct: number | null; median_bp: number | null }[];
+  signal_use_pct: Record<string, number>;
+  series: { dates: string[]; forecast_bp: number[]; actual_bp: number[]; flag: Flag[] };
+}
+export interface Evaluation {
+  generated_at: string; record: string;
+  backtest: { start: string; dates: number; inputs: string[]; briefs: number; briefs_passed: number; sums_checked: number; sums_ok: number;
+    horizons: Partial<Record<Horizon, EvalHorizon | null>> };
+  checker: { cases: number; caught: number; missed: string[]; good_passed: boolean; rows?: { case: string; caught: boolean; reason: string | null }[] };
+  analyst: { questions: number; correct?: number; traps?: number; traps_refused?: number; bad_answers?: number; bad_answers_caught?: number;
+    rows?: { question: string; expected: string; outcome: string; ok: boolean }[]; model?: null | { asked: number; passed: number; problems: string[] } };
+  live: { calls: number; scored: number; waiting: number; mean_abs_error_bp: number | null; mean_abs_error_plain_bp: number | null; rule: string;
+    rows: { record: string; as_of: string; horizon: Horizon; forecast_bp: number; baseline_bp: number; flag: Flag; material_bp: number; actual_bp: number | null; scored_on: string | null; large: boolean | null }[] };
+  model_brief?: null | { passed: boolean; problems: string[] };
+}

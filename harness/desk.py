@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from . import brief, features, forecast, record, replay, store
+from . import analyst, evaluate
 from .contract import RESTRICTED
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -265,6 +266,7 @@ def run(argv=None):
     ap.add_argument("--no-fetch", action="store_true", help="use the store only")
     ap.add_argument("--refresh-base", action="store_true", help="also fetch the base harness plugins")
     ap.add_argument("--strict", action="store_true", help="exit 1 if a source fails or no forecast is made")
+    ap.add_argument("--no-eval", action="store_true", help="skip the evaluation run")
     args = ap.parse_args(argv)
 
     if BASE_DIR not in sys.path:
@@ -317,6 +319,18 @@ def run(argv=None):
                           ("monitor.json", monitor), ("market.json", market)):
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=1, ensure_ascii=False)
+    llm = brief.default_llm()
+    with open(os.path.join(out_dir, "qa.json"), "w", encoding="utf-8") as fh:
+        json.dump(analyst.qa_file(sealed, llm), fh, indent=1, ensure_ascii=False)
+    evaluation = None
+    if not args.no_eval:
+        try:
+            if tmp and os.path.exists(os.path.join(OUT_DIR, evaluate.FILE)):   # a dry run reuses past results
+                import shutil
+                shutil.copy(os.path.join(OUT_DIR, evaluate.FILE), os.path.join(out_dir, evaluate.FILE))
+            evaluation = evaluate.run(series, config, sealed, out_dir, build, now, llm=llm)
+        except Exception as exc:  # noqa: BLE001  the evaluation must never stop the record
+            print(f"evaluation failed: {type(exc).__name__}: {exc}")
     registry_path = os.path.join(tmp.name, "signals.json") if tmp else REGISTRY
     os.makedirs(os.path.dirname(registry_path), exist_ok=True)
     with open(registry_path, "w", encoding="utf-8") as fh:
@@ -329,12 +343,17 @@ def run(argv=None):
     print()
     print(f"brief written by: {sealed['brief']['author']}; record {sealed['id']} "
           f"(#{sealed['chain']['sequence']}); chain {'ok' if ok else 'BROKEN: ' + '; '.join(problems)}")
+    if evaluation:
+        print(evaluate.summary(evaluation))
     if not args.dry_run:
         print(f"wrote {os.path.relpath(out_dir, BASE_DIR)}")
     if tmp:
         tmp.cleanup()
     failed = [r for r in report if str(r["status"]).startswith("failed")]
     if not ok:
+        return 1
+    if evaluation and evaluation["checker"]["caught"] != evaluation["checker"]["cases"]:
+        print("the checker let a known-bad brief through: " + "; ".join(evaluation["checker"]["missed"]))
         return 1
     if args.strict and (failed or primary.get("status") != "ok"):
         return 1

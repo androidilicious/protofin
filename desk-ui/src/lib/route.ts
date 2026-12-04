@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export const VIEWS = ["overview", "signals", "scenarios", "impact", "track", "settings", "records", "method"] as const;
+export const VIEWS = ["overview", "ask", "signals", "scenarios", "impact", "track", "evaluation", "settings", "records", "method"] as const;
 export type View = (typeof VIEWS)[number];
 
 function read(): View {

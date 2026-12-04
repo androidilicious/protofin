@@ -1,8 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { type View, useView } from "@/lib/route";
-import type { DeskRecord, Horizon, IndexRow, Market, Monitor, ReplayOut } from "@/lib/types";
+import type { DeskRecord, Evaluation as Eval, Horizon, IndexRow, Market, Monitor, Qa, ReplayOut } from "@/lib/types";
 import { getJson, longDate } from "@/lib/utils";
+import { Ask } from "@/views/Ask";
+import { Evaluation } from "@/views/Evaluation";
 import { Impact } from "@/views/Impact";
 import { Method } from "@/views/Method";
 import { FLAG_NAME, FLAG_TONE, Overview } from "@/views/Overview";
@@ -12,21 +14,23 @@ import { Settings } from "@/views/Settings";
 import { Signals } from "@/views/Signals";
 import { TrackRecord } from "@/views/TrackRecord";
 import { Badge } from "@/components/ui/badge";
-import { Activity, BookOpen, Briefcase, FileCheck2, Gauge, History, Moon, SlidersHorizontal, Sun, Waypoints } from "lucide-react";
+import { Activity, BadgeCheck, BookOpen, MessageCircleQuestion, Briefcase, FileCheck2, Gauge, History, Moon, SlidersHorizontal, Sun, Waypoints } from "lucide-react";
 import { useEffect, useState } from "react";
 
-type Data = { record: DeskRecord; replay: ReplayOut; index: IndexRow[]; monitor: Monitor | null; market: Market | null };
+type Data = { record: DeskRecord; replay: ReplayOut; index: IndexRow[]; monitor: Monitor | null; market: Market | null; qa: Qa | null; evaluation: Eval | null };
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: Data };
 
 const NAV: { group: string; items: { view: View; name: string; icon: typeof Gauge }[] }[] = [
   { group: "Today", items: [
     { view: "overview", name: "Overview", icon: Gauge },
+    { view: "ask", name: "Ask the record", icon: MessageCircleQuestion },
     { view: "signals", name: "Signals", icon: Activity },
     { view: "scenarios", name: "What-if", icon: Waypoints },
     { view: "impact", name: "Portfolio impact", icon: Briefcase },
   ] },
   { group: "Evidence", items: [
     { view: "track", name: "Track record", icon: History },
+    { view: "evaluation", name: "Evaluation", icon: BadgeCheck },
     { view: "settings", name: "Alert settings", icon: SlidersHorizontal },
     { view: "records", name: "Records", icon: FileCheck2 },
     { view: "method", name: "Method", icon: BookOpen },
@@ -41,10 +45,10 @@ export default function App() {
 
   useEffect(() => {
     const optional = <T,>(file: string) => getJson<T>(file).catch(() => null);
-    Promise.all([getJson<DeskRecord>("latest.json"), getJson<ReplayOut>("replay.json"), getJson<IndexRow[]>("records/index.json"), optional<Monitor>("monitor.json"), optional<Market>("market.json")])
-      .then(([record, replay, index, monitor, market]) => {
+    Promise.all([getJson<DeskRecord>("latest.json"), getJson<ReplayOut>("replay.json"), getJson<IndexRow[]>("records/index.json"), optional<Monitor>("monitor.json"), optional<Market>("market.json"), optional<Qa>("qa.json"), optional<Eval>("eval.json")])
+      .then(([record, replay, index, monitor, market, qa, evaluation]) => {
         setHorizon(record.primary_horizon);
-        setLoad({ state: "ready", data: { record, replay, index, monitor, market } });
+        setLoad({ state: "ready", data: { record, replay, index, monitor, market, qa, evaluation } });
       })
       .catch((e) => setLoad({ state: "error", message: e instanceof Error ? e.message : String(e) }));
   }, []);
@@ -124,6 +128,12 @@ export default function App() {
                 {view === "signals" && (data.monitor
                   ? <Signals record={data.record} monitor={data.monitor} horizon={horizon} />
                   : <p className="py-24 text-soft">The signal monitor has not been written yet. It appears after the next weekday run.</p>)}
+                {view === "ask" && (data.qa
+                  ? <Ask record={data.record} qa={data.qa} />
+                  : <p className="py-24 text-soft">The question file has not been written yet. It appears after the next weekday run.</p>)}
+                {view === "evaluation" && (data.evaluation
+                  ? <Evaluation evaluation={data.evaluation} replay={data.replay} horizon={horizon} />
+                  : <p className="py-24 text-soft">The evaluation has not been written yet. It appears after the next weekday run.</p>)}
                 {view === "scenarios" && <Scenarios record={data.record} replay={data.replay} horizon={horizon} />}
                 {view === "impact" && <Impact record={data.record} horizon={horizon} />}
                 {view === "track" && <TrackRecord replay={data.replay} market={data.market} horizon={horizon} />}
