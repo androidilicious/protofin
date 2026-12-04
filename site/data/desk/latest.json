@@ -1,7 +1,7 @@
 {
- "id": "20261204T110953Z",
- "schema": 1,
- "generated_at": "2026-12-04T11:09:53+00:00",
+ "id": "20261204T132043Z",
+ "schema": 2,
+ "generated_at": "2026-12-04T13:20:43+00:00",
  "as_of": "2026-12-03",
  "primary_horizon": "month",
  "target": {
@@ -40,6 +40,7 @@
     {
      "id": "move_level",
      "unusual": 0.21,
+     "percentile": 67,
      "weight_bp_per_unit": 3.35,
      "contribution_bp": 0.7,
      "label": "Bond market volatility (MOVE index)",
@@ -50,6 +51,7 @@
     {
      "id": "vol_10y",
      "unusual": 0.47,
+     "percentile": 74,
      "weight_bp_per_unit": 0.04,
      "contribution_bp": 0.0,
      "history_mean": 0.0535,
@@ -61,6 +63,7 @@
     {
      "id": "vix_term",
      "unusual": -0.03,
+     "percentile": 49,
      "weight_bp_per_unit": -1.97,
      "contribution_bp": 0.1,
      "label": "VIX term structure (3-month over 1-month)",
@@ -71,6 +74,7 @@
     {
      "id": "cpi_yoy",
      "unusual": 0.78,
+     "percentile": 85,
      "weight_bp_per_unit": 2.52,
      "contribution_bp": 2.0,
      "history_mean": 2.5511,
@@ -85,7 +89,23 @@
    "borderline": false,
    "review_cut_bp": 19.9,
    "escalate_cut_bp": 25.5,
-   "past_forecasts": 166
+   "past_forecasts": 166,
+   "range": {
+    "periods": 166,
+    "p25_bp": 8.8,
+    "p50_bp": 16.8,
+    "p75_bp": 35.0,
+    "p90_bp": 49.6
+   },
+   "after_same_flag": {
+    "flag": "REVIEW",
+    "periods": 39,
+    "large_moves": 12,
+    "large_share_pct": 30.8,
+    "median_bp": 16.0,
+    "p75_bp": 32.0,
+    "p90_bp": 50.2
+   }
   },
   "week": {
    "status": "ok",
@@ -117,6 +137,7 @@
     {
      "id": "move_level",
      "unusual": 0.21,
+     "percentile": 66,
      "weight_bp_per_unit": 3.35,
      "contribution_bp": 0.7,
      "label": "Bond market volatility (MOVE index)",
@@ -127,6 +148,7 @@
     {
      "id": "vol_10y",
      "unusual": 0.45,
+     "percentile": 74,
      "weight_bp_per_unit": -0.68,
      "contribution_bp": -0.3,
      "history_mean": 0.0539,
@@ -138,6 +160,7 @@
     {
      "id": "vix_term",
      "unusual": -0.15,
+     "percentile": 40,
      "weight_bp_per_unit": -0.87,
      "contribution_bp": 0.1,
      "label": "VIX term structure (3-month over 1-month)",
@@ -148,6 +171,7 @@
     {
      "id": "cpi_yoy",
      "unusual": 0.78,
+     "percentile": 84,
      "weight_bp_per_unit": 0.61,
      "contribution_bp": 0.5,
      "history_mean": 2.5547,
@@ -162,7 +186,23 @@
    "borderline": true,
    "review_cut_bp": 9.5,
    "escalate_cut_bp": 13.1,
-   "past_forecasts": 685
+   "past_forecasts": 685,
+   "range": {
+    "periods": 685,
+    "p25_bp": 3.9,
+    "p50_bp": 8.2,
+    "p75_bp": 14.5,
+    "p90_bp": 20.2
+   },
+   "after_same_flag": {
+    "flag": "REVIEW",
+    "periods": 182,
+    "large_moves": 39,
+    "large_share_pct": 21.4,
+    "median_bp": 7.0,
+    "p75_bp": 13.7,
+    "p90_bp": 19.0
+   }
   }
  },
  "regime": {
@@ -382,10 +422,10 @@
    "series": [
     "fed_target"
    ],
-   "readings": 6562,
+   "readings": 6563,
    "added": {
     "backfill": 0,
-    "live": 0,
+    "live": 1,
     "revision": 0
    },
    "status": "ok"
@@ -393,7 +433,7 @@
  ],
  "model": {
   "version": "desk-0.1.0",
-  "commit": "a8be4c7",
+  "commit": "55bf1b8",
   "kind": "ridge regression on standardized signals",
   "ridge_penalty": 5.0,
   "settings_owned_by_desk": [
@@ -403,6 +443,78 @@
    "horizons.week.material_bp",
    "primary_horizon"
   ]
+ },
+ "changes": {
+  "previous_id": "20261204T073512Z",
+  "previous_as_of": "2026-12-02",
+  "horizons": {
+   "month": {
+    "forecast_before_bp": 21.5,
+    "forecast_change_bp": 0.4,
+    "flag_before": "REVIEW",
+    "flag_now": "REVIEW",
+    "flag_changed": false,
+    "by_signal": [
+     {
+      "id": "move_level",
+      "label": "Bond market volatility (MOVE index)",
+      "contribution_change_bp": 0.3,
+      "unusual_change": 0.1
+     },
+     {
+      "id": "vol_10y",
+      "label": "Recent swings in the 10-year yield",
+      "contribution_change_bp": 0.0,
+      "unusual_change": -0.03
+     },
+     {
+      "id": "vix_term",
+      "label": "VIX term structure (3-month over 1-month)",
+      "contribution_change_bp": 0.0,
+      "unusual_change": 0.0
+     },
+     {
+      "id": "cpi_yoy",
+      "label": "Consumer price inflation, year over year",
+      "contribution_change_bp": 0.0,
+      "unusual_change": 0.0
+     }
+    ]
+   },
+   "week": {
+    "forecast_before_bp": 10.0,
+    "forecast_change_bp": 0.4,
+    "flag_before": "REVIEW",
+    "flag_now": "REVIEW",
+    "flag_changed": false,
+    "by_signal": [
+     {
+      "id": "move_level",
+      "label": "Bond market volatility (MOVE index)",
+      "contribution_change_bp": 0.3,
+      "unusual_change": 0.1
+     },
+     {
+      "id": "vol_10y",
+      "label": "Recent swings in the 10-year yield",
+      "contribution_change_bp": 0.0,
+      "unusual_change": -0.02
+     },
+     {
+      "id": "vix_term",
+      "label": "VIX term structure (3-month over 1-month)",
+      "contribution_change_bp": 0.0,
+      "unusual_change": 0.0
+     },
+     {
+      "id": "cpi_yoy",
+      "label": "Consumer price inflation, year over year",
+      "contribution_change_bp": 0.0,
+      "unusual_change": 0.0
+     }
+    ]
+   }
+  }
  },
  "brief": {
   "facts": [
@@ -415,6 +527,21 @@
     "id": "forecast",
     "label": "Expected size of the move",
     "text": "21.9 bp expected over the next month, against an average of 19.1 bp"
+   },
+   {
+    "id": "range",
+    "label": "Typical range",
+    "text": "in half of past cases the actual move was below 16.8 bp, and in one case in ten it was above 49.6 bp"
+   },
+   {
+    "id": "after_flag",
+    "label": "What followed this flag before",
+    "text": "after past REVIEW flags a move of 30 bp or more followed 31% of the time (12 of 39)"
+   },
+   {
+    "id": "change",
+    "label": "Change since the last record",
+    "text": "the forecast is up 0.4 bp from 21.5 bp in the record for 2026-12-02"
    },
    {
     "id": "cutoffs",
@@ -464,10 +591,10 @@
    {
     "id": "trace",
     "label": "Trace",
-    "text": "model desk-0.1.0, commit a8be4c7, as of 2026-12-03, record 20261204T110953Z"
+    "text": "model desk-0.1.0, commit 55bf1b8, as of 2026-12-03, record 20261204T132043Z"
    }
   ],
-  "text": "FLAG: REVIEW\nSIZE: 21.9 bp expected over the next month, against an average of 19.1 bp [forecast]. Direction is not forecast.\nWHY: Consumer price inflation, year over year is 0.78 standard deviations above its long-run average and added 2.0 bp [cpi_yoy]. Bond market volatility (MOVE index) is 0.21 standard deviations above its long-run average and added 0.7 bp [move_level]. VIX term structure (3-month over 1-month) is 0.03 standard deviations below its long-run average and added 0.1 bp [vix_term].\nCOUNTERPOINT: The market already puts a 94% chance of a 0.25-point increase at the 2026-12-09 meeting, so that decision alone would be no surprise [fed_odds].\nCONFIDENCE: The 2-year yield has gone up 0.81 points over about six months (rising regime) [regime]. Over 166 past decisions the model's errors were 9.4% smaller than the plain average guess; in rising regimes 18.9% smaller, in falling regimes 7.7% larger [replay]. All inputs are current [data].\nTRACE: model desk-0.1.0, commit a8be4c7, as of 2026-12-03, record 20261204T110953Z [trace]",
+  "text": "FLAG: REVIEW\nSIZE: 21.9 bp expected over the next month, against an average of 19.1 bp [forecast]. In half of past cases the actual move was below 16.8 bp, and in one case in ten it was above 49.6 bp [range]. Direction is not forecast.\nWHY: Consumer price inflation, year over year is 0.78 standard deviations above its long-run average and added 2.0 bp [cpi_yoy]. Bond market volatility (MOVE index) is 0.21 standard deviations above its long-run average and added 0.7 bp [move_level]. VIX term structure (3-month over 1-month) is 0.03 standard deviations below its long-run average and added 0.1 bp [vix_term]. The forecast is up 0.4 bp from 21.5 bp in the record for 2026-12-02 [change].\nCOUNTERPOINT: The market already puts a 94% chance of a 0.25-point increase at the 2026-12-09 meeting, so that decision alone would be no surprise [fed_odds].\nCONFIDENCE: The 2-year yield has gone up 0.81 points over about six months (rising regime) [regime]. Over 166 past decisions the model's errors were 9.4% smaller than the plain average guess; in rising regimes 18.9% smaller, in falling regimes 7.7% larger [replay]. After past REVIEW flags a move of 30 bp or more followed 31% of the time (12 of 39) [after_flag]. All inputs are current [data].\nTRACE: model desk-0.1.0, commit 55bf1b8, as of 2026-12-03, record 20261204T132043Z [trace]",
   "author": "template",
   "checks": {
    "passed": true,
@@ -488,8 +615,8 @@
   "model_attempt": null
  },
  "chain": {
-  "sequence": 3,
-  "previous_hash": "208ab9320be9e2a4bc178fdfe90e319ffbd73aa2fd9d61b1fbf3c7252dbbbf86",
-  "hash": "3b5b5e1247f8940f074419e164a626214785afa2fc7efdd5a4fd03f2da783531"
+  "sequence": 4,
+  "previous_hash": "3b5b5e1247f8940f074419e164a626214785afa2fc7efdd5a4fd03f2da783531",
+  "hash": "ff746e2ae168bb509f9127e524f6c6d159abdce167359630f1b82364f4f23b9c"
  }
 }
