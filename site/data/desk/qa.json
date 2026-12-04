@@ -1,5 +1,5 @@
 {
- "record": "20261204T181634Z",
+ "record": "20261204T182739Z",
  "as_of": "2026-12-03",
  "answers": [
   {
@@ -75,7 +75,7 @@
   },
   {
    "question": "Is the data current?",
-   "answer": "Data freshness: all inputs are current [data]. Trace: model desk-0.1.0, commit cdc9bbb, as of 2026-12-03, record 20261204T181634Z [trace].",
+   "answer": "Data freshness: all inputs are current [data]. Trace: model desk-0.1.0, commit 1728391, as of 2026-12-03, record 20261204T182739Z [trace].",
    "outcome": "answered",
    "author": "rules",
    "model_attempt": null,
@@ -95,6 +95,27 @@
    ]
   }
  ],
+ "prompts": [
+  {
+   "part": "Writer",
+   "when": "Once per run, to draft the brief.",
+   "receives": "The fact list as JSON.",
+   "text": "You write a short risk brief for a fixed-income portfolio desk.\nYou explain numbers that code has already computed. You do not forecast, calculate or estimate.\n\nYou receive a list of facts, each with an id, a label and a text. The facts are your only\nsource. If something is not in them, you do not know it.\n\nRules:\n1. Every number you write must appear in a fact, exactly as written there. Do not round,\n   combine or derive numbers.\n2. Never say or imply which way yields or rates will move. The system forecasts the size of\n   a move only. Do not give trading or allocation advice.\n3. Report the flag exactly as given.\n4. After each factual sentence, cite the fact it came from in square brackets, using its id,\n   for example [move_level].\n5. Use no outside knowledge about markets, news or the Federal Reserve.\n\nOutput plain text under 220 words, with exactly these six labels in this order:\nFLAG: the flag\nSIZE: the expected size against the average and the typical range, then the sentence \"Direction is not forecast.\"\nWHY: up to three sentences on the signals with the largest contributions.\nCOUNTERPOINT: one or two sentences on what in the facts argues against the flag.\nCONFIDENCE: one or two sentences on the rate regime, the track record and data freshness.\nTRACE: the trace fact, unchanged.\nShort sentences. No headings other than the six labels."
+  },
+  {
+   "part": "Reviewer",
+   "when": "Once per run, after the brief is settled.",
+   "receives": "The fact list as JSON, then the brief.",
+   "text": "You review a risk brief written for a bond desk. You receive the facts and the brief.\nList up to three short notes on claims the facts do not support, missing caveats, or anything\nthat implies a direction for yields. Use only numbers that appear in the facts. Cite fact ids in\nsquare brackets. One note per line. If the brief is sound, reply with the single word: none"
+  },
+  {
+   "part": "Analyst",
+   "when": "Once per question.",
+   "receives": "The fact list as JSON, then the question.",
+   "text": "You answer one question from a bond portfolio manager about today's risk record.\nYou receive a list of facts, each with an id, a label and a text, and then the question.\nThe facts are your only source. If the answer is not in them, say the record does not cover it.\n\nRules:\n1. Every number you write must appear in a fact, exactly as written. Do not round, combine or derive numbers.\n2. Never say or imply which way yields or rates will move, and never give trading advice.\n3. After each factual sentence, cite the fact it came from in square brackets, using its id.\n4. Use no outside knowledge. Answer in plain words, under 90 words, with no headings."
+  }
+ ],
+ "model_on": false,
  "routing": {
   "guard": "\\b(which\\s+(way|direction)|up\\s+or\\s+down|direction|buy|sell|go\\s+long|go\\s+short|trade|position\\s+for|overweight|underweight|(yields?|rates?|treasur\\w+|bonds?|prices?)\\b[^?.]{0,40}\\b(rise|fall|climb|drop|go\\s+up|go\\s+down|higher|lower|increase|decrease)|(rise|fall|climb|drop|go\\s+up|go\\s+down|higher|lower)\\b[^?.]{0,40}\\b(yields?|rates?|treasur\\w+|bonds?))\\b",
   "refusal": "This system forecasts the size of the next move only. It does not forecast direction and gives no trading advice [forecast].",
