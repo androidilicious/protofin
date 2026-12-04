@@ -1,4 +1,5 @@
 import { Brief, Challenge } from "@/components/Brief";
+import { Equation } from "@/components/Equation";
 import { MoveRuler } from "@/components/MoveRuler";
 import { Stat } from "@/components/Stat";
 import { Waterfall } from "@/components/Waterfall";
@@ -112,6 +113,16 @@ export function Overview({ record, replay, horizon, go }: { record: DeskRecord; 
               </div>
             </CardContent>
           </Card>
+
+          {fc.contributions.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Today&rsquo;s equation</CardTitle>
+                <CardDescription>The {fc.contributions.length} signals the replay admitted for the {fc.label}, and exactly how they turn into the forecast. The size is forecast, not the direction.</CardDescription>
+              </CardHeader>
+              <CardContent><Equation forecast={fc} candidates={replay.horizons[horizon]?.candidates ?? []} /></CardContent>
+            </Card>
+          )}
 
           {isPrimary && (
             <Card>
