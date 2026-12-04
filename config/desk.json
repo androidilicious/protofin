@@ -1,0 +1,26 @@
+{
+  "model_version": "desk-0.1.0",
+  "start": "2008-01-01",
+  "ridge_penalty": 5.0,
+  "primary_horizon": "month",
+  "horizons": {
+    "month": {"label": "next month", "warmup": 60, "lag": 1, "material_bp": 30},
+    "week": {"label": "next five trading days", "warmup": 260, "lag": 1, "material_bp": 15}
+  },
+  "candidates": ["move_level", "vol_10y", "vix_term", "cpi_yoy", "us2y_chg20", "fomc_tone", "epu_mean30", "gpr_mean30"],
+  "admission": {"q_max": 0.10, "p_watch": 0.10},
+  "alert": {
+    "review_percentile": 67,
+    "escalate_percentile": 90,
+    "borderline_bp": 1.0,
+    "table_percentiles": [50, 67, 75, 90]
+  },
+  "desk_owned_settings": [
+    "alert.review_percentile",
+    "alert.escalate_percentile",
+    "horizons.month.material_bp",
+    "horizons.week.material_bp",
+    "primary_horizon"
+  ],
+  "note": "The settings listed in desk_owned_settings are placeholders chosen by the project team. They express a risk preference and should be set by the desk. Everything else is fixed before the replay runs and is not tuned on the dates it is scored on."
+}

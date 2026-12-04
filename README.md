@@ -7,6 +7,7 @@ An AI investment committee inside a rule-based allocator. Two large-language-mod
 - **Static backtest report:** https://protofin.pages.dev/backtest.html
 - **How a decision is made, step by step, in plain language:** [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), or filled in live from any saved run at https://protofin.pages.dev/how.html
 - **Design note:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Desk alert** (expected size of the next 10-year yield move, with a full trace): https://protofin.pages.dev/desk/ and [docs/ALERT_SYSTEM.md](docs/ALERT_SYSTEM.md)
 
 Duke × BNY CIO Office project, prototype stage, September 2026.
 

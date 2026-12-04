@@ -9,6 +9,8 @@ on:
       - "harness/**"
       - "tests/**"
       - "macro_indexes.py"
+      - "config/**"
+      - "desk-ui/**"
       - ".github/workflows/harness-check.yml"
   workflow_dispatch:
 
@@ -29,3 +31,18 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Dry run against the live sources
         run: python -m harness.run --dry-run --strict
+      - name: Desk alert dry run against the live sources (writes nothing)
+        run: python -m harness.desk --dry-run
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Record chain, checked in Python and with the code the page runs in the browser
+        run: |
+          python -m harness.record
+          node desk-ui/scripts/verify-chain.mjs
+      - name: The committed desk page matches its source
+        working-directory: desk-ui
+        run: |
+          npm ci
+          npm run build
+          git diff --exit-code -- ../site/desk || (echo "site/desk is out of date: run 'npm run build' in desk-ui and commit the result" && exit 1)

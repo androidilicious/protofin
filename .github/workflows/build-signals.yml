@@ -10,6 +10,8 @@ on:
       - "site/data/signals.json"
       - "site/data/harness.json"
       - "data/store/**"
+      - "data/registry/**"
+      - "site/data/desk/**"
 
 permissions:
   contents: write
@@ -44,6 +46,15 @@ jobs:
       - name: Run the signal harness (store every reading, score the alert)
         continue-on-error: true     # a broken source must not stop the existing signals build
         run: python -m harness.run
+      - name: Run the desk alert (replay, forecast, brief, record)
+        continue-on-error: true     # the desk page keeps its last record if this run fails
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL || 'gpt-4o' }}
+          DESK_LLM: ${{ vars.DESK_LLM || '0' }}    # set the repository variable DESK_LLM=1 to let a language model draft the brief
+        run: |
+          python -m harness.desk
+          python -m harness.record
       - name: Commit refreshed signals
         run: |
           git config user.name "protofin-bot"
@@ -51,6 +62,8 @@ jobs:
           git add site/data/signals.json site/protofin-pipeline.html data/news/fomc_index.csv
           if [ -d data/store ]; then git add data/store; fi
           if [ -f site/data/harness.json ]; then git add site/data/harness.json; fi
+          if [ -d site/data/desk ]; then git add site/data/desk; fi
+          if [ -d data/registry ]; then git add data/registry; fi
           git diff --cached --quiet || git commit -m "signals: $(date -u +%F)"
           git push
       - name: Publish the site to Cloudflare Pages
