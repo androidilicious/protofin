@@ -53,6 +53,7 @@ def make(table, latest, signals, config, horizon):
     if not used:
         out.update(forecast_bp=out["baseline_bp"], contributions=[], percentile=None,
                    flag="HOLD", borderline=False, review_cut_bp=None, escalate_cut_bp=None,
+                   range=None, after_same_flag=None,
                    note="No admitted signal is available today, so the forecast is the plain average.")
         return out
 
@@ -63,9 +64,10 @@ def make(table, latest, signals, config, horizon):
     parts = model["weights"] * z
     forecast = baseline + float(parts.sum())
     contributions = []
-    for name, zi, wi, pi, mean, std in zip(used, z, model["weights"], parts, model["mean"], model["std"]):
+    for col, (name, zi, wi, pi, mean, std) in enumerate(zip(used, z, model["weights"], parts, model["mean"], model["std"])):
         contributions.append({
             "id": name, "unusual": round(float(zi), 2),
+            "percentile": int(round(100.0 * float(np.mean(X[:, col] < x[col])))),
             "weight_bp_per_unit": round(float(wi) * 100, 2),
             "contribution_bp": round(float(pi) * 100, 1),
             "history_mean": float(mean), "history_std": float(std),
@@ -74,8 +76,8 @@ def make(table, latest, signals, config, horizon):
     forecast_bp = round(forecast * 100, 1)
     out["baseline_bp"] = round(forecast_bp - sum(c["contribution_bp"] for c in contributions), 1)
 
-    past, _ = replay.walk_forward(X, y, warmup, alpha, lag)
-    past = past[~np.isnan(past)]
+    past_all, _ = replay.walk_forward(X, y, warmup, alpha, lag)
+    past = past_all[~np.isnan(past_all)]
     pct = _percentile_rank(past, forecast)
     review_pct, escalate_pct = config["alert"]["review_percentile"], config["alert"]["escalate_percentile"]
     review_cut = float(np.percentile(past, review_pct)) if len(past) else None
@@ -95,4 +97,14 @@ def make(table, latest, signals, config, horizon):
         escalate_cut_bp=None if escalate_cut is None else round(escalate_cut * 100, 1),
         past_forecasts=int(len(past)),
     )
+
+    # How far off has a forecast like this been? Scale today's forecast by past actual / forecast.
+    rq = replay.ratio_quantiles(y, past_all)
+    out["range"] = None if rq is None else {
+        "periods": rq["periods"],
+        **{f"p{q}_bp": round(forecast * rq[f"p{q}"] * 100, 1) for q in replay.RATIO_QUANTILES}}
+    # What followed the same flag in the past.
+    flags = replay.flag_path(past_all, review_pct, escalate_pct)
+    same = [r for r in replay.outcomes_by_flag(y, flags, hz["material_bp"] / 100.0) if r["flag"] == flag]
+    out["after_same_flag"] = same[0] if same and same[0]["periods"] else None
     return out

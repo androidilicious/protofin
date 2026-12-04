@@ -20,7 +20,7 @@ import os
 import re
 
 LABELS = ("FLAG:", "SIZE:", "WHY:", "COUNTERPOINT:", "CONFIDENCE:", "TRACE:")
-MAX_WORDS = 220
+MAX_WORDS = 300
 
 NUMBER = re.compile(r"\d+(?:[.,:/\-]\d+)*")
 UNIT_WORD = re.compile(r"\b\d+-(?:year|month|day|week)s?\b", re.I)
@@ -58,6 +58,24 @@ def build_facts(record, feature_meta):
     add("forecast", "Expected size of the move",
         f"{_fmt(fc['forecast_bp'])} bp expected over the {fc['label']}, against an average of "
         f"{_fmt(fc['baseline_bp'])} bp")
+    if fc.get("range"):
+        add("range", "Typical range",
+            f"in half of past cases the actual move was below {_fmt(fc['range']['p50_bp'])} bp, and in one case "
+            f"in ten it was above {_fmt(fc['range']['p90_bp'])} bp")
+    after = fc.get("after_same_flag")
+    if after and after.get("large_share_pct") is not None:
+        add("after_flag", "What followed this flag before",
+            f"after past {fc['flag']} flags a move of {fc['material_move_bp']} bp or more followed "
+            f"{_fmt(after['large_share_pct'], 0)}% of the time ({after['large_moves']} of {after['periods']})")
+    ch = ((record.get("changes") or {}).get("horizons") or {}).get(hz)
+    if ch:
+        delta = ch["forecast_change_bp"]
+        word = "unchanged" if abs(delta) < 0.05 else f"{'up' if delta > 0 else 'down'} {_fmt(abs(delta))} bp"
+        text = (f"the forecast is {word} from {_fmt(ch['forecast_before_bp'])} bp in the record for "
+                f"{record['changes']['previous_as_of']}")
+        if ch["flag_changed"]:
+            text += f"; the flag was {ch['flag_before']}"
+        add("change", "Change since the last record", text)
     if fc.get("review_cut_bp") is not None:
         add("cutoffs", "Alert lines",
             f"review at {_fmt(fc['review_cut_bp'])} bp, escalate at {_fmt(fc['escalate_cut_bp'])} bp; "
@@ -106,14 +124,18 @@ def template_brief(record, facts):
     by_id = {f["id"]: f for f in facts}
     hz = record["primary_horizon"]
     fc = record["forecasts"][hz]
-    lines = [f"FLAG: {by_id['flag']['text']}",
-             f"SIZE: {by_id['forecast']['text'].capitalize()} [forecast]. Direction is not forecast."]
+    size = f"SIZE: {by_id['forecast']['text'].capitalize()} [forecast]."
+    if "range" in by_id:
+        size += f" {by_id['range']['text'].capitalize()} [range]."
+    lines = [f"FLAG: {by_id['flag']['text']}", size + " Direction is not forecast."]
 
     ranked = sorted(fc.get("contributions", []), key=lambda c: -abs(c["contribution_bp"]))
     why = [f"{by_id[c['id']]['label']} is {by_id[c['id']]['text'].replace('; ', ' and ')} [{c['id']}]."
            for c in ranked[:3] if abs(c["contribution_bp"]) >= 0.05]
     if not why:
         why = ["No signal is far from its average, so the forecast is close to the plain average [forecast]."]
+    if "change" in by_id:
+        why.append(f"{by_id['change']['text'].capitalize()} [change].")
     lines.append("WHY: " + " ".join(why))
 
     counter = []
@@ -137,6 +159,8 @@ def template_brief(record, facts):
         conf.append(f"{by_id['regime']['text'].capitalize()} [regime].")
     if "replay" in by_id:
         conf.append(f"{by_id['replay']['text'].capitalize()} [replay].")
+    if "after_flag" in by_id:
+        conf.append(f"{by_id['after_flag']['text'].capitalize()} [after_flag].")
     if fc.get("degraded"):
         conf.append("Some signals were missing, so today's forecast uses fewer inputs than usual [data].")
     conf.append(f"{by_id['data']['text'].capitalize()} [data].")
@@ -245,9 +269,9 @@ Rules:
    for example [move_level].
 5. Use no outside knowledge about markets, news or the Federal Reserve.
 
-Output plain text under 150 words, with exactly these six labels in this order:
+Output plain text under 220 words, with exactly these six labels in this order:
 FLAG: the flag
-SIZE: the expected size against the average, then the sentence "Direction is not forecast."
+SIZE: the expected size against the average and the typical range, then the sentence "Direction is not forecast."
 WHY: up to three sentences on the signals with the largest contributions.
 COUNTERPOINT: one or two sentences on what in the facts argues against the flag.
 CONFIDENCE: one or two sentences on the rate regime, the track record and data freshness.

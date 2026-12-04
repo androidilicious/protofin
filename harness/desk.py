@@ -87,7 +87,82 @@ def collect(plugins, store_dir, fetched_at):
     return report, memory
 
 
-def build(series, config, now, commit="unknown", context=None, sources_report=None, llm=None):
+def changes_since(forecasts, previous):
+    """What moved since the last record for an earlier date. None when there is no such record."""
+    if not previous:
+        return None
+    out = {"previous_id": previous.get("id"), "previous_as_of": previous.get("as_of"), "horizons": {}}
+    for hz, fc in forecasts.items():
+        before = (previous.get("forecasts") or {}).get(hz) or {}
+        if fc.get("status") != "ok" or before.get("status") != "ok":
+            continue
+        old = {c["id"]: c for c in before.get("contributions", [])}
+        rows = []
+        for c in fc.get("contributions", []):
+            b = old.get(c["id"])
+            rows.append({"id": c["id"], "label": c.get("label", c["id"]),
+                         "contribution_change_bp": None if b is None else round(c["contribution_bp"] - b["contribution_bp"], 1),
+                         "unusual_change": None if b is None else round(c["unusual"] - b["unusual"], 2)})
+        out["horizons"][hz] = {
+            "forecast_before_bp": before["forecast_bp"],
+            "forecast_change_bp": round(fc["forecast_bp"] - before["forecast_bp"], 1),
+            "flag_before": before.get("flag"), "flag_now": fc.get("flag"),
+            "flag_changed": before.get("flag") != fc.get("flag"),
+            "by_signal": rows,
+        }
+    return out if out["horizons"] else None
+
+
+def monitor_of(feats, replay_out, config):
+    """Where every candidate signal stands today, for the Signals view.
+
+    History is included only for signals built from data we may republish. For signals built
+    from restricted sources only today's standing is written."""
+    since = feats[feats.index >= pd.Timestamp(config["start"])]
+    latest = feats.iloc[-1]
+    rows = []
+    for name in config["candidates"]:
+        meta = features.FEATURES.get(name, {})
+        col = since[name].dropna() if name in since else pd.Series(dtype=float)
+        restricted = name in RESTRICTED_FEATURES
+        status = {hz: next((c["status"] for c in r["candidates"] if c["id"] == name), "unavailable")
+                  for hz, r in replay_out["horizons"].items()}
+        row = {"id": name, "label": meta.get("label", name), "plain": meta.get("plain", ""),
+               "needs": meta.get("needs", []), "restricted": restricted, "status": status,
+               "unusual": None, "percentile": None, "unusual_month_ago": None, "value": None,
+               "last_date": None, "history": None}
+        now = latest.get(name)
+        if len(col) > 60 and now == now:
+            mean, std = float(col.mean()), float(col.std())
+            std = std if std > 1e-12 else 1.0
+            row["unusual"] = round((float(now) - mean) / std, 2)
+            row["percentile"] = int(round(100.0 * float((col < now).mean())))
+            row["last_date"] = str(col.index[-1].date())
+            if len(col) > 22:
+                row["unusual_month_ago"] = round((float(col.iloc[-22]) - mean) / std, 2)
+            if not restricted:
+                row["value"] = round(float(now), 4)
+                monthly = col.groupby(col.index.to_period("M")).tail(1)
+                row["history"] = {"dates": [str(d.date()) for d in monthly.index],
+                                  "unusual": [round((float(v) - mean) / std, 2) for v in monthly]}
+        rows.append(row)
+    return {"generated_at": replay_out["generated_at"], "as_of": replay_out["as_of"], "signals": rows,
+            "note": "How unusual is measured against each signal's own history since " + config["start"] + "."}
+
+
+def market_of(feats, series, config):
+    """Daily Treasury yields since the start date. Public data, shown for context."""
+    since = feats[feats.index >= pd.Timestamp(config["start"])]
+    y2 = pd.Series(series.get("us2y"), dtype=float)
+    if len(y2):
+        y2.index = pd.to_datetime(y2.index)
+    y2 = y2.reindex(since.index)
+    return {"dates": [str(d.date()) for d in since.index],
+            "us10y": [round(float(v), 3) for v in since["us10y"]],
+            "us2y": [None if v != v else round(float(v), 3) for v in y2]}
+
+
+def build(series, config, now, commit="unknown", context=None, sources_report=None, llm=None, previous=None):
     """Everything after data collection. Pure: no network, no files. Returns (record_body, replay_out)."""
     feats = features.build(series)
     latest = feats.iloc[-1]
@@ -132,7 +207,7 @@ def build(series, config, now, commit="unknown", context=None, sources_report=No
     primary = config["primary_horizon"]
     stamp = datetime.fromisoformat(now).strftime("%Y%m%dT%H%M%SZ")
     body = {
-        "id": stamp, "schema": 1, "generated_at": now, "as_of": str(as_of.date()),
+        "id": stamp, "schema": 2, "generated_at": now, "as_of": str(as_of.date()),
         "primary_horizon": primary,
         "target": {"series": "us10y", "title": "10-year Treasury yield",
                    "latest_percent": round(float(latest["us10y"]), 3)},
@@ -146,8 +221,29 @@ def build(series, config, now, commit="unknown", context=None, sources_report=No
         "model": {"version": config["model_version"], "commit": commit, "kind": "ridge regression on standardized signals",
                   "ridge_penalty": config["ridge_penalty"], "settings_owned_by_desk": config["desk_owned_settings"]},
     }
+    if previous and previous.get("as_of") == body["as_of"]:
+        previous = None                 # a re-run for the same date is not a change in the data
+    body["changes"] = changes_since(forecasts, previous)
     body["brief"] = brief.write(body, features.FEATURES, llm=llm)
+    replay_out["monitor"] = monitor_of(feats, replay_out, config)
+    replay_out["market"] = market_of(feats, series, config)
     return body, replay_out
+
+
+def previous_record(records_dir, series):
+    """The newest record whose data date is before today's data date, or None."""
+    y10 = series.get("us10y")
+    if y10 is None or len(y10) == 0:
+        return None
+    today = str(pd.to_datetime(pd.Series(y10).index[-1]).date())
+    for row in reversed(record.read_index(records_dir)):
+        if row.get("as_of") and row["as_of"] < today:
+            try:
+                with open(os.path.join(records_dir, row["file"]), encoding="utf-8") as fh:
+                    return json.load(fh)
+            except (OSError, ValueError):
+                return None
+    return None
 
 
 def registry_of(replay_out, now):
@@ -209,12 +305,16 @@ def run(argv=None):
                            "series": [], "status": f"failed: {type(exc).__name__}: {exc}"})
             print(f"kalshi_fed       failed: {type(exc).__name__}: {exc}")
 
-    body, replay_out = build(series, config, now, commit=git_commit(), context=context,
-                             sources_report=report, llm=brief.default_llm())
     records_dir = os.path.join(out_dir, "records")
+    real_records = os.path.join(OUT_DIR, "records")       # a dry run still compares with the real last record
+    body, replay_out = build(series, config, now, commit=git_commit(), context=context,
+                             sources_report=report, llm=brief.default_llm(),
+                             previous=previous_record(real_records, series))
     sealed = record.seal(body, records_dir)
     record.write(sealed, records_dir)
-    for name, payload in (("latest.json", sealed), ("replay.json", replay_out)):
+    monitor, market = replay_out.pop("monitor"), replay_out.pop("market")
+    for name, payload in (("latest.json", sealed), ("replay.json", replay_out),
+                          ("monitor.json", monitor), ("market.json", market)):
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=1, ensure_ascii=False)
     registry_path = os.path.join(tmp.name, "signals.json") if tmp else REGISTRY

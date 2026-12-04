@@ -145,6 +145,55 @@ def cutoff_table(y, forecast, material, percentiles, min_history=24):
     return rows
 
 
+def flag_path(forecast, review_pct, escalate_pct, min_history=24):
+    """The flag each past forecast would have raised. The alert lines at each date are
+    percentiles of the forecasts made before it, so no hindsight is used."""
+    forecast = np.asarray(forecast, float)
+    flags = [None] * len(forecast)
+    idx = np.where(~np.isnan(forecast))[0]
+    for pos, t in enumerate(idx):
+        if pos < min_history:
+            continue
+        history = forecast[idx[:pos]]
+        review, escalate = np.percentile(history, review_pct), np.percentile(history, escalate_pct)
+        flags[t] = "ESCALATE" if forecast[t] >= escalate else "REVIEW" if forecast[t] >= review else "HOLD"
+    return flags
+
+
+RATIO_QUANTILES = (25, 50, 75, 90)
+
+
+def ratio_quantiles(y, forecast):
+    """How the actual move compared with the forecast in the past: quantiles of actual / forecast."""
+    y, forecast = np.asarray(y, float), np.asarray(forecast, float)
+    ok = ~(np.isnan(y) | np.isnan(forecast)) & (forecast > 0)
+    if ok.sum() < 20:
+        return None
+    ratio = y[ok] / forecast[ok]
+    return {"periods": int(ok.sum()), **{f"p{q}": float(np.percentile(ratio, q)) for q in RATIO_QUANTILES}}
+
+
+def outcomes_by_flag(y, flags, material):
+    """What followed each kind of flag in the past: typical and large moves, in basis points."""
+    y = np.asarray(y, float)
+    rows = []
+    for flag in ("HOLD", "REVIEW", "ESCALATE"):
+        pick = np.array([f == flag for f in flags]) & ~np.isnan(y)
+        n = int(pick.sum())
+        if n == 0:
+            rows.append({"flag": flag, "periods": 0, "large_moves": 0, "large_share_pct": None,
+                         "median_bp": None, "p75_bp": None, "p90_bp": None})
+            continue
+        v = y[pick]
+        large = int((v >= material).sum())
+        rows.append({"flag": flag, "periods": n, "large_moves": large,
+                     "large_share_pct": _round(100.0 * large / n, 1),
+                     "median_bp": _round(100 * float(np.median(v)), 1),
+                     "p75_bp": _round(100 * float(np.percentile(v, 75)), 1),
+                     "p90_bp": _round(100 * float(np.percentile(v, 90)), 1)})
+    return rows
+
+
 def run(table, candidates, config, horizon):
     """Replay one horizon. `table` comes from features.sample()."""
     hz = config["horizons"][horizon]
@@ -208,6 +257,10 @@ def run(table, candidates, config, horizon):
         "share_beaten_pct": _round(100.0 * np.mean([model["r2"] >= s for s in scores]), 1) if scores else None,
     }
     model["cutoffs"] = cutoff_table(y, fc, hz["material_bp"] / 100.0, config["alert"]["table_percentiles"])
+    flags = flag_path(fc, config["alert"]["review_percentile"], config["alert"]["escalate_percentile"])
+    model["outcomes_by_flag"] = outcomes_by_flag(y, flags, hz["material_bp"] / 100.0)
+    rq = ratio_quantiles(y, fc)
+    model["actual_over_forecast"] = None if rq is None else {k: (_round(v, 3) if k != "periods" else v) for k, v in rq.items()}
     scored = ~np.isnan(fc)
     result["model"] = model
     result["series"] = {
@@ -215,5 +268,6 @@ def run(table, candidates, config, horizon):
         "forecast_bp": [round(float(v) * 100, 1) for v in fc[scored]],
         "baseline_bp": [round(float(v) * 100, 1) for v in base[scored]],
         "actual_bp": [None if v != v else round(float(v) * 100, 1) for v in y[scored]],
+        "flag": [flags[i] for i in np.where(scored)[0]],
     }
     return result

@@ -163,6 +163,41 @@ class ReplayTests(unittest.TestCase):
         pcts = [r["alerts"] for r in self.result["model"]["cutoffs"]]
         self.assertEqual(pcts, sorted(pcts, reverse=True))     # a higher cutoff flags fewer periods
 
+    def test_flag_path_uses_only_earlier_forecasts(self):
+        rng = np.random.default_rng(1)
+        f = np.concatenate([np.full(5, np.nan), rng.uniform(5, 30, 80)])
+        a = replay.flag_path(f, 67, 90)
+        g = f.copy()
+        g[60:] = 999.0
+        b = replay.flag_path(g, 67, 90)
+        self.assertEqual(a[:60], b[:60])
+        self.assertTrue(all(x is None for x in a[:5 + 24]))
+        self.assertEqual(set(x for x in a if x), {"HOLD", "REVIEW", "ESCALATE"})
+        self.assertEqual(b[60], "ESCALATE")
+
+    def test_outcomes_by_flag_counts(self):
+        flags = self.result_flags()
+        rows = self.result["model"]["outcomes_by_flag"]
+        self.assertEqual([r["flag"] for r in rows], ["HOLD", "REVIEW", "ESCALATE"])
+        self.assertEqual(sum(r["periods"] for r in rows), sum(1 for f, a in zip(flags, self.result["series"]["actual_bp"]) if f and a is not None))
+        for r in rows:
+            if r["periods"]:
+                self.assertLessEqual(r["median_bp"], r["p75_bp"])
+                self.assertLessEqual(r["p75_bp"], r["p90_bp"])
+                self.assertLessEqual(r["large_moves"], r["periods"])
+        # in data where volatility clusters, an escalate flag is followed by bigger moves than a hold
+        self.assertGreater(rows[2]["median_bp"], rows[0]["median_bp"])
+
+    def result_flags(self):
+        return self.result["series"]["flag"]
+
+    def test_ratio_quantiles(self):
+        y = np.arange(1.0, 101.0)
+        q = replay.ratio_quantiles(y, np.full(100, 2.0))
+        self.assertEqual(q["periods"], 100)
+        self.assertAlmostEqual(q["p50"], np.percentile(y / 2.0, 50))
+        self.assertIsNone(replay.ratio_quantiles(y[:5], np.full(5, 2.0)))
+
     def test_admission_rule(self):
         self.assertEqual(replay.decide({"r2": 5.0, "p": 0.001, "q": 0.01}, 0.10, 0.10), "admit")
         self.assertEqual(replay.decide({"r2": 5.0, "p": 0.05, "q": 0.30}, 0.10, 0.10), "watch")
@@ -181,6 +216,18 @@ class ForecastTests(unittest.TestCase):
         total = fc["baseline_bp"] + sum(c["contribution_bp"] for c in fc["contributions"])
         self.assertAlmostEqual(total, fc["forecast_bp"], places=6)
         self.assertIn(fc["flag"], forecast.FLAGS)
+
+    def test_range_and_flag_history(self):
+        fc = forecast.make(self.month, self.feats.iloc[-1], ["move_level", "vol_10y"], CONFIG, "month")
+        r = fc["range"]
+        self.assertLessEqual(r["p25_bp"], r["p50_bp"])
+        self.assertLessEqual(r["p50_bp"], r["p75_bp"])
+        self.assertLessEqual(r["p75_bp"], r["p90_bp"])
+        self.assertGreater(r["periods"], 50)
+        if fc["after_same_flag"]:
+            self.assertEqual(fc["after_same_flag"]["flag"], fc["flag"])
+        for c in fc["contributions"]:
+            self.assertTrue(0 <= c["percentile"] <= 100)
 
     def test_missing_signal_degrades_instead_of_failing(self):
         latest = self.feats.iloc[-1].copy()
@@ -313,6 +360,27 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(body["inputs"]["move"]["status"], "stale")
         self.assertIn("move (stale)", body["brief"]["text"])
 
+    def test_changes_since_the_last_record(self):
+        earlier = synthetic(end="2026-06-23")
+        before, _ = desk.build(earlier, CONFIG, "2026-06-23T22:30:00+00:00", commit="abc1234")
+        self.assertIsNone(before["changes"])
+        after, _ = desk.build(synthetic(), CONFIG, NOW, commit="abc1234", previous=before)
+        ch = after["changes"]
+        self.assertEqual(ch["previous_as_of"], before["as_of"])
+        m = ch["horizons"]["month"]
+        self.assertAlmostEqual(m["forecast_change_bp"],
+                               round(after["forecasts"]["month"]["forecast_bp"] - before["forecasts"]["month"]["forecast_bp"], 1))
+        self.assertEqual(m["flag_changed"], m["flag_before"] != m["flag_now"])
+        self.assertIn("[change]", after["brief"]["text"])
+        self.assertTrue(brief.verify(after["brief"]["text"], after["brief"]["facts"])[0])
+        same_day, _ = desk.build(synthetic(), CONFIG, NOW, commit="abc1234", previous=after)
+        self.assertIsNone(same_day["changes"])          # a re-run for the same date is not a change
+
+    def test_brief_carries_the_range_and_flag_history(self):
+        ids = {f["id"] for f in self.facts}
+        self.assertIn("range", ids)
+        self.assertIn("[range]", self.text)
+
     def test_no_forecast_blocks_the_brief(self):
         rec = copy.deepcopy(self.body)
         rec["forecasts"]["month"] = {"status": "not enough history"}
@@ -416,6 +484,19 @@ class RecordTests(unittest.TestCase):
         json.loads(json.dumps(body, allow_nan=False))
         json.loads(json.dumps(replay_out, allow_nan=False))
         self.assertEqual(set(replay_out["horizons"]), {"month", "week"})
+        self.assertEqual(len(replay_out["market"]["dates"]), len(replay_out["market"]["us10y"]))
+
+    def test_monitor_keeps_restricted_history_out(self):
+        _, replay_out = make_record()
+        rows = {r["id"]: r for r in replay_out["monitor"]["signals"]}
+        self.assertEqual(set(rows), set(CONFIG["candidates"]))
+        for name in desk.RESTRICTED_FEATURES:
+            self.assertIsNone(rows[name]["history"])
+            self.assertIsNone(rows[name]["value"])
+            self.assertIsNotNone(rows[name]["unusual"])       # today's standing is a derived number
+        self.assertGreater(len(rows["vol_10y"]["history"]["dates"]), 100)
+        self.assertEqual(rows["move_level"]["status"]["month"], "admit")
+        self.assertNotIn("move", replay_out["market"])
 
 
 class SourceTests(unittest.TestCase):
