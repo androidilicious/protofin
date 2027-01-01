@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-31T02:53:33+00:00",
+ "generated_at": "2027-01-01T03:00:09+00:00",
  "plugins": [
   {
    "plugin": "treasury_yields",
@@ -10,13 +10,7 @@
     "us2y",
     "us3m"
    ],
-   "readings": 1494,
-   "added": {
-    "backfill": 0,
-    "live": 3,
-    "revision": 0
-   },
-   "status": "ok"
+   "status": "failed: RuntimeError: Treasury failed (HTTPError: HTTP Error 404: Not Found); FRED failed (TimeoutError: The read operation timed out)"
   },
   {
    "plugin": "uncertainty",
@@ -26,11 +20,11 @@
     "epu",
     "gpr"
    ],
-   "readings": 30675,
+   "readings": 30676,
    "added": {
     "backfill": 0,
     "live": 1,
-    "revision": 11
+    "revision": 16
    },
    "status": "ok"
   },
@@ -52,12 +46,12 @@
  ],
  "store": {
   "epu": {
-   "rows": 15864,
-   "live": 41,
+   "rows": 15881,
+   "live": 42,
    "backfill": 15297,
-   "revision": 526,
+   "revision": 542,
    "first": "1985-01-01",
-   "last": "2026-12-29"
+   "last": "2026-12-30"
   },
   "fomc_tone": {
    "rows": 158,
@@ -110,14 +104,33 @@
    "target_value": 5.06,
    "horizon_days": 20,
    "threshold": 0.25,
-   "score": 29,
-   "low": 21,
-   "high": 37,
+   "score": 28,
+   "low": 20,
+   "high": 36,
    "level": "low",
    "base": 30,
    "signals_used": 4,
    "signals_total": 4,
    "drivers": [
+    {
+     "id": "epu_mean30",
+     "label": "Economic policy uncertainty, 30-day mean",
+     "series": "epu",
+     "status": "ok",
+     "reading_date": "2026-12-30",
+     "reading": 851.82,
+     "z": 2.31,
+     "R": 0.6,
+     "S": 0.77,
+     "P": 0.7,
+     "H": 0.662,
+     "H_default": false,
+     "events": 2018,
+     "hit_rate": 0.225,
+     "base_rate": 0.17,
+     "points": -8.6,
+     "text": "Economic policy uncertainty, 30-day mean is 2.3 standard deviations above its normal"
+    },
     {
      "id": "fomc_tone",
      "label": "Fed statement tone (hawkish minus dovish)",
@@ -136,25 +149,6 @@
      "base_rate": 0.17,
      "points": 8.4,
      "text": "Fed statement tone (hawkish minus dovish) is 1.4 standard deviations above its normal"
-    },
-    {
-     "id": "epu_mean30",
-     "label": "Economic policy uncertainty, 30-day mean",
-     "series": "epu",
-     "status": "ok",
-     "reading_date": "2026-12-29",
-     "reading": 978.91,
-     "z": 2.07,
-     "R": 0.6,
-     "S": 0.69,
-     "P": 0.7,
-     "H": 0.662,
-     "H_default": false,
-     "events": 2018,
-     "hit_rate": 0.225,
-     "base_rate": 0.17,
-     "points": -7.7,
-     "text": "Economic policy uncertainty, 30-day mean is 2.1 standard deviations above its normal"
     },
     {
      "id": "us2y_chg20",
